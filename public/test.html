@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LifeGame Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            border-left: 4px solid #ccc;
+        }
+        .success { background: #d4edda; border-color: #28a745; }
+        .error { background: #f8d7da; border-color: #dc3545; }
+        .info { background: #d1ecf1; border-color: #17a2b8; }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background: #0056b3; }
+        #flutter-container {
+            border: 2px dashed #ccc;
+            min-height: 400px;
+            margin: 20px 0;
+            padding: 20px;
+            text-align: center;
+            background: #fafafa;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 LifeGame Test Page</h1>
+        
+        <div class="status info">
+            <strong>Test Status:</strong> <span id="status">Ready to test</span>
+        </div>
+        
+        <div>
+            <button onclick="testServer()">Test Server</button>
+            <button onclick="testFiles()">Test Files</button>
+            <button onclick="loadFlutter()">Load Flutter App</button>
+            <button onclick="clearContainer()">Clear</button>
+        </div>
+        
+        <div id="flutter-container">
+            <p>Flutter app will load here...</p>
+        </div>
+        
+        <div id="logs" style="background: #000; color: #0f0; padding: 10px; font-family: monospace; height: 200px; overflow-y: auto; margin-top: 20px;"></div>
+    </div>
+
+    <script>
+        function log(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            const logs = document.getElementById('logs');
+            logs.innerHTML += `[${timestamp}] ${message}\n`;
+            logs.scrollTop = logs.scrollHeight;
+            console.log(message);
+        }
+        
+        function setStatus(message, type = 'info') {
+            document.getElementById('status').textContent = message;
+            const statusDiv = document.querySelector('.status');
+            statusDiv.className = `status ${type}`;
+        }
+        
+        async function testServer() {
+            log('Testing server connection...');
+            setStatus('Testing server...', 'info');
+            
+            try {
+                const response = await fetch('/api/health');
+                const data = await response.json();
+                log(`Server response: ${JSON.stringify(data)}`);
+                setStatus('Server is working!', 'success');
+            } catch (error) {
+                log(`Server error: ${error.message}`);
+                setStatus('Server error!', 'error');
+            }
+        }
+        
+        async function testFiles() {
+            log('Testing Flutter files...');
+            setStatus('Testing files...', 'info');
+            
+            const files = ['main.dart.js', 'flutter.js', 'flutter_bootstrap.js'];
+            let allGood = true;
+            
+            for (const file of files) {
+                try {
+                    const response = await fetch(`/${file}`, { method: 'HEAD' });
+                    if (response.ok) {
+                        log(`✓ ${file} exists`);
+                    } else {
+                        log(`✗ ${file} missing (${response.status})`);
+                        allGood = false;
+                    }
+                } catch (error) {
+                    log(`✗ ${file} error: ${error.message}`);
+                    allGood = false;
+                }
+            }
+            
+            setStatus(allGood ? 'All files found!' : 'Some files missing!', allGood ? 'success' : 'error');
+        }
+        
+        function loadFlutter() {
+            log('Loading Flutter app...');
+            setStatus('Loading Flutter...', 'info');
+            
+            const container = document.getElementById('flutter-container');
+            container.innerHTML = `
+                <div id="loading">
+                    <p>Loading LifeGame...</p>
+                    <div style="border: 4px solid #f3f3f3; border-top: 4px solid #3498db; border-radius: 50%; width: 40px; height: 40px; animation: spin 2s linear infinite; margin: 20px auto;"></div>
+                </div>
+                <style>
+                    @keyframes spin {
+                        0% { transform: rotate(0deg); }
+                        100% { transform: rotate(360deg); }
+                    }
+                </style>
+            `;
+            
+            // Load Flutter bootstrap
+            const script = document.createElement('script');
+            script.src = '/flutter_bootstrap.js';
+            script.onload = () => {
+                log('Flutter bootstrap loaded');
+                
+                if (window._flutter && window._flutter.loader) {
+                    log('Flutter loader available, loading entrypoint...');
+                    
+                    window._flutter.loader.loadEntrypoint({
+                        entrypointUrl: "/main.dart.js",
+                        onEntrypointLoaded: function(engineInitializer) {
+                            log('Flutter entrypoint loaded, initializing engine...');
+                            
+                            engineInitializer.initializeEngine({
+                                hostElement: container
+                            }).then(function(appRunner) {
+                                log('Flutter engine initialized, running app...');
+                                container.innerHTML = ''; // Clear loading
+                                appRunner.runApp();
+                                setStatus('Flutter app loaded!', 'success');
+                                log('Flutter app is running!');
+                            }).catch(error => {
+                                log(`Engine initialization error: ${error.message}`);
+                                setStatus('Engine error!', 'error');
+                                container.innerHTML = `<p style="color: red;">Engine Error: ${error.message}</p>`;
+                            });
+                        }
+                    }).catch(error => {
+                        log(`Entrypoint loading error: ${error.message}`);
+                        setStatus('Entrypoint error!', 'error');
+                        container.innerHTML = `<p style="color: red;">Entrypoint Error: ${error.message}</p>`;
+                    });
+                } else {
+                    log('Flutter loader not available');
+                    setStatus('Flutter loader missing!', 'error');
+                    container.innerHTML = '<p style="color: red;">Flutter loader not available</p>';
+                }
+            };
+            
+            script.onerror = () => {
+                log('Failed to load Flutter bootstrap');
+                setStatus('Bootstrap error!', 'error');
+                container.innerHTML = '<p style="color: red;">Failed to load Flutter bootstrap</p>';
+            };
+            
+            document.head.appendChild(script);
+        }
+        
+        function clearContainer() {
+            document.getElementById('flutter-container').innerHTML = '<p>Flutter app will load here...</p>';
+            setStatus('Ready to test', 'info');
+        }
+        
+        // Initialize
+        log('Test page loaded');
+    </script>
+</body>
+</html>

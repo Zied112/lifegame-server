@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LifeGame Debug</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f0f0f0;
+        }
+        .debug-info {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 10px 0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 4px;
+        }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        .warning { background: #fff3cd; color: #856404; }
+    </style>
+</head>
+<body>
+    <h1>🎮 LifeGame Debug Page</h1>
+    
+    <div class="debug-info">
+        <h3>Server Status</h3>
+        <div id="server-status" class="status info">Checking server...</div>
+    </div>
+    
+    <div class="debug-info">
+        <h3>Flutter Files Check</h3>
+        <div id="flutter-files" class="status info">Checking Flutter files...</div>
+    </div>
+    
+    <div class="debug-info">
+        <h3>Console Logs</h3>
+        <div id="console-logs" style="background: #000; color: #0f0; padding: 10px; font-family: monospace; height: 200px; overflow-y: auto;"></div>
+    </div>
+    
+    <div class="debug-info">
+        <h3>Actions</h3>
+        <button onclick="testFlutterApp()">Test Flutter App</button>
+        <button onclick="reloadPage()">Reload Page</button>
+        <button onclick="clearLogs()">Clear Logs</button>
+    </div>
+
+    <script>
+        const log = (message, type = 'info') => {
+            const timestamp = new Date().toLocaleTimeString();
+            const logDiv = document.getElementById('console-logs');
+            logDiv.innerHTML += `[${timestamp}] ${message}\n`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+            console.log(message);
+        };
+        
+        const setStatus = (elementId, message, type = 'info') => {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `status ${type}`;
+        };
+        
+        // Override console methods to capture logs
+        const originalLog = console.log;
+        const originalError = console.error;
+        const originalWarn = console.warn;
+        
+        console.log = (...args) => {
+            log('LOG: ' + args.join(' '));
+            originalLog.apply(console, args);
+        };
+        
+        console.error = (...args) => {
+            log('ERROR: ' + args.join(' '));
+            originalError.apply(console, args);
+        };
+        
+        console.warn = (...args) => {
+            log('WARN: ' + args.join(' '));
+            originalWarn.apply(console, args);
+        };
+        
+        // Check server health
+        async function checkServer() {
+            try {
+                const response = await fetch('/api/health');
+                const data = await response.json();
+                setStatus('server-status', `Server OK: ${data.message}`, 'success');
+                log('Server health check passed');
+            } catch (error) {
+                setStatus('server-status', `Server Error: ${error.message}`, 'error');
+                log('Server health check failed: ' + error.message);
+            }
+        }
+        
+        // Check Flutter files
+        async function checkFlutterFiles() {
+            const files = [
+                'main.dart.js',
+                'flutter.js',
+                'flutter_bootstrap.js',
+                'manifest.json'
+            ];
+            
+            let allGood = true;
+            const results = [];
+            
+            for (const file of files) {
+                try {
+                    const response = await fetch(`/${file}`, { method: 'HEAD' });
+                    if (response.ok) {
+                        results.push(`✓ ${file}`);
+                        log(`File exists: ${file}`);
+                    } else {
+                        results.push(`✗ ${file} (${response.status})`);
+                        log(`File missing: ${file} - ${response.status}`);
+                        allGood = false;
+                    }
+                } catch (error) {
+                    results.push(`✗ ${file} (error)`);
+                    log(`File check error: ${file} - ${error.message}`);
+                    allGood = false;
+                }
+            }
+            
+            setStatus('flutter-files', results.join(', '), allGood ? 'success' : 'error');
+        }
+        
+        // Test Flutter app loading
+        function testFlutterApp() {
+            log('Testing Flutter app loading...');
+            
+            // Try to load the Flutter bootstrap
+            const script = document.createElement('script');
+            script.src = '/flutter_bootstrap.js';
+            script.onload = () => {
+                log('Flutter bootstrap loaded successfully');
+                
+                // Check if Flutter loader is available
+                if (window._flutter && window._flutter.loader) {
+                    log('Flutter loader is available');
+                    
+                    // Try to load the main app
+                    window._flutter.loader.loadEntrypoint({
+                        entrypointUrl: "/main.dart.js",
+                        onEntrypointLoaded: function(engineInitializer) {
+                            log('Flutter entrypoint loaded');
+                            engineInitializer.initializeEngine().then(function(appRunner) {
+                                log('Flutter engine initialized');
+                                appRunner.runApp();
+                                log('Flutter app started');
+                            }).catch(error => {
+                                log('Flutter engine error: ' + error.message);
+                            });
+                        }
+                    }).catch(error => {
+                        log('Flutter entrypoint error: ' + error.message);
+                    });
+                } else {
+                    log('Flutter loader not available');
+                }
+            };
+            script.onerror = () => {
+                log('Failed to load Flutter bootstrap');
+            };
+            
+            document.head.appendChild(script);
+        }
+        
+        function reloadPage() {
+            window.location.reload();
+        }
+        
+        function clearLogs() {
+            document.getElementById('console-logs').innerHTML = '';
+        }
+        
+        // Initialize
+        log('Debug page loaded');
+        checkServer();
+        checkFlutterFiles();
+    </script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base href="/">
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="LifeGame - Gamify Your Life">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="LifeGame">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>LifeGame - Gamify Your Life</title>
+  <link rel="manifest" href="manifest.json">
+  
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    
+    .loading-container {
+      text-align: center;
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+      border-radius: 20px;
+      padding: 40px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+      max-width: 400px;
+    }
+    
+    .logo {
+      font-size: 3em;
+      font-weight: bold;
+      margin-bottom: 20px;
+      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+    }
+    
+    .spinner {
+      border: 4px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      border-top: 4px solid #fff;
+      width: 50px;
+      height: 50px;
+      animation: spin 1s linear infinite;
+      margin: 20px auto;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    .status {
+      margin: 20px 0;
+      font-size: 1.1em;
+    }
+    
+    .error {
+      color: #ff6b6b;
+      background: rgba(255, 107, 107, 0.1);
+      padding: 15px;
+      border-radius: 10px;
+      margin: 20px 0;
+    }
+    
+    .debug-info {
+      font-size: 0.9em;
+      opacity: 0.8;
+      margin-top: 20px;
+    }
+    
+    #flutter-view {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1000;
+    }
+  </style>
+</head>
+<body>
+  <div class="loading-container" id="loading-container">
+    <div class="logo">🎮 LifeGame</div>
+    <div class="spinner" id="spinner"></div>
+    <div class="status" id="status">Initializing your gamified life management system...</div>
+    <div class="debug-info" id="debug-info"></div>
+  </div>
+
+  <script>
+    let loadingStartTime = Date.now();
+    
+    function updateStatus(message, isError = false) {
+      const statusEl = document.getElementById('status');
+      const debugEl = document.getElementById('debug-info');
+      
+      statusEl.textContent = message;
+      
+      if (isError) {
+        statusEl.className = 'status error';
+        document.getElementById('spinner').style.display = 'none';
+      }
+      
+      const elapsed = ((Date.now() - loadingStartTime) / 1000).toFixed(1);
+      debugEl.textContent = `Loading time: ${elapsed}s`;
+      
+      console.log(`[LifeGame] ${message}`);
+    }
+    
+    function hideLoading() {
+      const container = document.getElementById('loading-container');
+      container.style.transition = 'opacity 0.5s ease-out';
+      container.style.opacity = '0';
+      setTimeout(() => {
+        container.style.display = 'none';
+      }, 500);
+    }
+    
+    // Error handling
+    window.addEventListener('error', function(e) {
+      updateStatus(`Error: ${e.message}`, true);
+    });
+    
+    window.addEventListener('unhandledrejection', function(e) {
+      updateStatus(`Promise rejection: ${e.reason}`, true);
+    });
+    
+    // Check if server is responding
+    updateStatus('Checking server connection...');
+    
+    fetch('/api/health')
+      .then(response => response.json())
+      .then(data => {
+        updateStatus('Server connected, loading Flutter app...');
+        loadFlutterApp();
+      })
+      .catch(error => {
+        updateStatus('Server connection failed. Please check if the server is running.', true);
+      });
+    
+    function loadFlutterApp() {
+      updateStatus('Loading Flutter bootstrap...');
+      
+      // Load Flutter bootstrap
+      const script = document.createElement('script');
+      script.src = 'flutter_bootstrap.js';
+      script.async = true;
+      
+      script.onload = function() {
+        updateStatus('Flutter bootstrap loaded, starting app...');
+        
+        if (window._flutter && window._flutter.loader) {
+          window._flutter.loader.loadEntrypoint({
+            entrypointUrl: "main.dart.js",
+            onEntrypointLoaded: function(engineInitializer) {
+              updateStatus('Initializing Flutter engine...');
+              
+              engineInitializer.initializeEngine().then(function(appRunner) {
+                updateStatus('Starting LifeGame...');
+                
+                // Hide loading screen
+                hideLoading();
+                
+                // Run the Flutter app
+                appRunner.runApp();
+                
+                console.log('[LifeGame] App started successfully!');
+              }).catch(function(error) {
+                updateStatus(`Failed to initialize Flutter engine: ${error.message}`, true);
+              });
+            }
+          }).catch(function(error) {
+            updateStatus(`Failed to load Flutter entrypoint: ${error.message}`, true);
+          });
+        } else {
+          updateStatus('Flutter loader not available', true);
+        }
+      };
+      
+      script.onerror = function() {
+        updateStatus('Failed to load Flutter bootstrap script', true);
+      };
+      
+      document.head.appendChild(script);
+    }
+  </script>
+</body>
+</html>
